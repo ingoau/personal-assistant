@@ -1,0 +1,15 @@
+[Unit]
+Description=Telegram personal assistant (Claude Code)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/.t3/projects/personal-assistant
+EnvironmentFile=%h/.config/personal-assistant/env
+# IPv6 has no route here; give IPv4 time to win the happy-eyeballs race
+ExecStart=%h/.local/opt/node/bin/node --network-family-autoselection-attempt-timeout=2000 bot.ts
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

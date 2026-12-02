@@ -1,0 +1,14 @@
+{
+  "name": "personal-assistant",
+  "version": "1.0.0",
+  "description": "Telegram bot fronting one persistent Claude Code session",
+  "main": "bot.ts",
+  "scripts": {
+    "start": "node bot.ts"
+  },
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.334"
+  },
+  "private": true
+}
