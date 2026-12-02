@@ -43,6 +43,22 @@ async function* input(): AsyncGenerator<SDKUserMessage> {
   }
 }
 
+// Compact after a long idle gap while the 1h prompt cache is still warm, if the context is big.
+const IDLE_COMPACT_MS = Number(process.env.IDLE_COMPACT_MINUTES || 55) * 60_000;
+const COMPACT_MIN_TOKENS = Number(process.env.COMPACT_MIN_TOKENS || 100_000);
+let contextTokens = 0;
+let idleTimer: NodeJS.Timeout | undefined;
+const armIdleCompact = () => {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (contextTokens < COMPACT_MIN_TOKENS) return;
+    console.log(`idle compact at ${contextTokens} tokens`);
+    contextTokens = 0;
+    inbox.push({ type: "user", message: { role: "user", content: "/compact" }, parent_tool_use_id: null });
+    wake?.();
+  }, IDLE_COMPACT_MS);
+};
+
 let resume: string | undefined;
 try { resume = readFileSync(STATE, "utf8").trim() || undefined; } catch {}
 console.log(resume ? `resuming session ${resume}` : "starting new session");
@@ -58,6 +74,7 @@ console.log(resume ? `resuming session ${resume}` : "starting new session");
       permissionMode: "auto",
       systemPrompt: { type: "preset", preset: "claude_code" },
       pathToClaudeCodeExecutable: process.env.CLAUDE_PATH || join(process.env.HOME!, ".local/bin/claude"),
+      env: { ...process.env, ENABLE_PROMPT_CACHING_1H: "1" },
       stderr: (d) => process.stderr.write(d),
     },
   })) {
@@ -66,10 +83,13 @@ console.log(resume ? `resuming session ${resume}` : "starting new session");
       writeFileSync(STATE, m.session_id);
       console.log(`session ${m.session_id}`);
     } else if (m.type === "assistant" && !m.parent_tool_use_id) {
+      const u: any = m.message.usage;
+      if (u) contextTokens = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.output_tokens || 0);
       const text = m.message.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
       if (text) await send(text);
-    } else if (m.type === "result" && m.subtype !== "success") {
-      await send(`⚠️ ${m.subtype}`);
+    } else if (m.type === "result") {
+      if (m.subtype !== "success") await send(`⚠️ ${m.subtype}`);
+      armIdleCompact(); // turn finished: start the idle clock
     }
   }
   console.error("session ended");
@@ -85,6 +105,7 @@ while (true) {
       offset = u.update_id + 1;
       const msg = u.message;
       if (msg?.from?.id !== OWNER || !msg.text) continue;
+      clearTimeout(idleTimer);
       inbox.push({ type: "user", message: { role: "user", content: msg.text }, parent_tool_use_id: null });
       wake?.();
       tg("sendChatAction", { chat_id: OWNER, action: "typing" });
