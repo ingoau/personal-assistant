@@ -2,6 +2,7 @@
 import { query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { chunkMarkdown, toTelegramHtml } from "./markdown.ts";
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN!;
 const OWNER = Number(process.env.TELEGRAM_USER_ID);
@@ -17,8 +18,18 @@ const tg = async (method: string, body: object) => {
   if (!j.ok) console.error(method, j.description);
   return j.result;
 };
-const send = async (text: string) => {
+const sendPlain = async (text: string) => {
   for (let i = 0; i < text.length; i += 4000) await tg("sendMessage", { chat_id: OWNER, text: text.slice(i, i + 4000) });
+};
+// Render markdown as Telegram HTML; fall back to plain text if Telegram rejects it.
+const send = async (text: string) => {
+  for (const chunk of chunkMarkdown(text)) {
+    let html = "";
+    try { html = toTelegramHtml(chunk); } catch (e) { console.error(e); }
+    const ok = html && html.length <= 4096 &&
+      (await tg("sendMessage", { chat_id: OWNER, text: html, parse_mode: "HTML" }));
+    if (!ok) await sendPlain(chunk.trim());
+  }
 };
 
 // Incoming Telegram messages are pushed into one long-lived streaming-input session.
