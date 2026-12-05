@@ -15,3 +15,7 @@ ln -sf $PWD/personal-assistant.service ~/.config/systemd/user/
 systemctl --user daemon-reload && systemctl --user enable --now personal-assistant
 journalctl --user -u personal-assistant -f
 ```
+
+## License
+
+[AGPL-3.0](LICENSE)

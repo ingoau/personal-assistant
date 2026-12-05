@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Telegram bot fronting one persistent Claude Code session",
   "main": "bot.ts",
+  "license": "AGPL-3.0-only",
   "scripts": {
     "start": "node bot.ts"
   },
