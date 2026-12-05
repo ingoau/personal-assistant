@@ -81,7 +81,8 @@ console.log(resume ? `resuming session ${resume}` : "starting new session");
       const u: any = m.message.usage;
       if (u) contextTokens = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.output_tokens || 0);
       const text = m.message.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
-      if (text) await send(text);
+      // NO_REPLY lets the assistant end a turn (e.g. after a reaction) without sending text.
+      if (text && text !== "NO_REPLY") await send(text);
     } else if (m.type === "result") {
       if (m.subtype !== "success") await send(`⚠️ ${m.subtype}`);
       armIdleCompact(); // turn finished: start the idle clock
